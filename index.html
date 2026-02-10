@@ -1,0 +1,595 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>EP DTIC-UPE | Conference Stage</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;700;900&family=Outfit:wght@300;600;800&display=swap" rel="stylesheet">
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/js/all.min.js"></script>
+    <style>
+        :root {
+            --bg-black: #05070a;
+            --accent-blue: #3b82f6;
+            --accent-glow: rgba(59, 130, 246, 0.6);
+            --text-pure: #ffffff;
+            --text-muted: rgba(255, 255, 255, 0.5);
+            --grain-opacity: 0.07;
+            --transition-speed: 1s; /* Um pouco mais lento para ser mais cinematográfico */
+            --ease-out-expo: cubic-bezier(0.16, 1, 0.3, 1);
+        }
+
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+
+        body {
+            background-color: var(--bg-black);
+            color: var(--text-pure);
+            font-family: 'Inter', sans-serif;
+            overflow: hidden;
+            height: 100vh;
+            width: 100vw;
+        }
+
+        .noise {
+            position: fixed;
+            top: -50%; left: -50%; width: 200%; height: 200%;
+            z-index: 999;
+            pointer-events: none;
+            opacity: var(--grain-opacity);
+            background: url('https://grainy-gradients.vercel.app/noise.svg');
+            animation: noise-move 0.2s infinite steps(2);
+        }
+
+        @keyframes noise-move {
+            0% { transform: translate(0,0); }
+            100% { transform: translate(10px,10px); }
+        }
+
+        #particle-canvas {
+            position: fixed;
+            top: 0; left: 0;
+            width: 100%; height: 100%;
+            z-index: 1;
+        }
+
+        .stage-glow {
+            position: fixed;
+            width: 80vw; height: 80vw;
+            background: radial-gradient(circle, var(--accent-glow) 0%, transparent 60%);
+            border-radius: 50%;
+            filter: blur(120px);
+            z-index: 0;
+            opacity: 0.2;
+            pointer-events: none;
+            transition: all 1.5s ease;
+            animation: pulse-glow 8s infinite alternate;
+        }
+
+        @keyframes pulse-glow {
+            from { opacity: 0.15; transform: translateX(-50%) scale(1); }
+            to { opacity: 0.25; transform: translateX(-50%) scale(1.1); }
+        }
+
+        #light-1 { top: -30%; left: 50%; transform: translateX(-50%); }
+
+        #stage-viewport {
+            position: relative;
+            z-index: 10;
+            width: 100%; height: 100%;
+            perspective: 1500px;
+        }
+
+        /* --- Transições de Slide Modernizadas --- */
+        .slide {
+            position: absolute;
+            top: 0; left: 0;
+            width: 100%; height: 100%;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            padding: 0 5%;
+            opacity: 0;
+            visibility: hidden;
+            transition: 
+                opacity var(--transition-speed) var(--ease-out-expo),
+                transform var(--transition-speed) var(--ease-out-expo),
+                filter var(--transition-speed) var(--ease-out-expo);
+            pointer-events: none;
+        }
+
+        /* Slide vindo da direita */
+        .slide.next-entry {
+            transform: translateX(100px) translateZ(-500px) rotateY(-20deg);
+            filter: blur(20px);
+        }
+
+        /* Slide vindo da esquerda */
+        .slide.prev-entry {
+            transform: translateX(-100px) translateZ(-500px) rotateY(20deg);
+            filter: blur(20px);
+        }
+
+        .slide.active {
+            opacity: 1;
+            visibility: visible;
+            transform: translateX(0) translateZ(0) rotateY(0);
+            filter: blur(0);
+            pointer-events: all;
+        }
+
+        /* Slide saindo para a esquerda */
+        .slide.exit-prev {
+            transform: translateX(-100px) translateZ(-500px) rotateY(20deg);
+            opacity: 0;
+            filter: blur(20px);
+        }
+
+        /* Slide saindo para a direita */
+        .slide.exit-next {
+            transform: translateX(100px) translateZ(-500px) rotateY(-20deg);
+            opacity: 0;
+            filter: blur(20px);
+        }
+
+        /* --- Animação de Conteúdo Interno --- */
+        .slide h1, .slide .tagline, .slide .description, .slide .content-grid {
+            opacity: 0;
+            transform: translateY(30px);
+            transition: all 0.8s var(--ease-out-expo);
+        }
+
+        .slide.active h1 { opacity: 1; transform: translateY(0); transition-delay: 0.2s; }
+        .slide.active .tagline { opacity: 0.8; transform: translateY(0); transition-delay: 0.1s; }
+        .slide.active .description { opacity: 1; transform: translateY(0); transition-delay: 0.3s; }
+        .slide.active .content-grid { opacity: 1; transform: translateY(0); transition-delay: 0.4s; }
+
+        h1 {
+            font-family: 'Outfit', sans-serif;
+            font-weight: 800;
+            font-size: clamp(2.5rem, 6vw, 5rem);
+            letter-spacing: -0.04em;
+            line-height: 0.95;
+            margin-bottom: 20px;
+            text-align: center;
+            text-shadow: 0 10px 30px rgba(0,0,0,0.5);
+        }
+
+        .tagline {
+            font-family: 'Outfit', sans-serif;
+            font-weight: 600;
+            color: var(--accent-blue);
+            text-transform: uppercase;
+            letter-spacing: 0.6em;
+            font-size: 0.8rem;
+            margin-bottom: 24px;
+        }
+
+        .description {
+            max-width: 900px;
+            text-align: center;
+            font-size: 1.2rem;
+            line-height: 1.5;
+            color: var(--text-muted);
+            font-weight: 300;
+        }
+
+        .content-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+            gap: 20px;
+            width: 100%;
+            max-width: 1200px;
+            margin-top: 40px;
+        }
+
+        .stage-card {
+            background: rgba(255, 255, 255, 0.03);
+            border: 1px solid rgba(255, 255, 255, 0.08);
+            border-radius: 16px;
+            padding: 30px;
+            transition: all 0.4s ease;
+            position: relative;
+            overflow: hidden;
+            display: flex;
+            flex-direction: column;
+            gap: 15px;
+        }
+
+        .stage-card:hover {
+            background: rgba(255, 255, 255, 0.07);
+            border-color: var(--accent-blue);
+            transform: translateY(-10px) scale(1.02);
+            box-shadow: 0 15px 30px rgba(0,0,0,0.4), 0 0 20px rgba(59, 130, 246, 0.1);
+        }
+
+        .icon-box {
+            font-size: 1.5rem;
+            color: var(--accent-blue);
+        }
+
+        .navigation-ui {
+            position: fixed;
+            bottom: 40px;
+            left: 50%;
+            transform: translateX(-50%);
+            display: flex;
+            align-items: center;
+            gap: 30px;
+            z-index: 100;
+            background: rgba(255,255,255,0.03);
+            padding: 10px 25px;
+            border-radius: 50px;
+            backdrop-filter: blur(10px);
+            border: 1px solid rgba(255,255,255,0.05);
+        }
+
+        .nav-btn {
+            background: none;
+            border: none;
+            color: white;
+            font-size: 1.2rem;
+            cursor: pointer;
+            opacity: 0.3;
+            transition: all 0.3s;
+        }
+
+        .nav-btn:hover:not(:disabled) {
+            opacity: 1;
+            transform: scale(1.2);
+            color: var(--accent-blue);
+        }
+
+        .dot-indicator {
+            display: flex;
+            gap: 10px;
+        }
+
+        .dot {
+            width: 6px; height: 6px;
+            background: rgba(255,255,255,0.2);
+            border-radius: 50%;
+            transition: all 0.4s;
+            cursor: pointer;
+        }
+
+        .dot.active {
+            background: var(--accent-blue);
+            transform: scale(1.5);
+            box-shadow: 0 0 10px var(--accent-blue);
+        }
+
+        .media-slot {
+            width: 100%;
+            height: 140px;
+            background: rgba(0,0,0,0.3);
+            border: 1px solid rgba(255,255,255,0.05);
+            border-radius: 12px;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            color: var(--text-muted);
+            font-size: 0.8rem;
+            text-align: center;
+            padding: 10px;
+            transition: 0.3s;
+        }
+
+        .stage-card:hover .media-slot {
+            background: rgba(0,0,0,0.5);
+            border-color: rgba(59, 130, 246, 0.2);
+        }
+
+        .media-slot i { font-size: 2rem; margin-bottom: 10px; opacity: 0.2; }
+        h3 { font-family: 'Outfit', sans-serif; font-size: 1.2rem; margin-bottom: 5px; color: var(--text-pure); }
+        .stage-card p { font-size: 0.95rem; color: var(--text-muted); line-height: 1.4; }
+
+    </style>
+</head>
+<body>
+
+    <div class="noise"></div>
+    <div class="stage-glow" id="light-1"></div>
+    
+    <canvas id="particle-canvas"></canvas>
+
+    <div id="stage-viewport">
+        <!-- SLIDE 1 -->
+        <div class="slide active">
+            <span class="tagline">DTIC • UPE</span>
+            <h1>Escritório de<br>Processos</h1>
+            <p class="description">
+                Um núcleo estratégico dedicado ao mapeamento, análise e otimização de processos institucionais, promovendo eficiência, transparência e excelência na gestão universitária.
+            </p>
+        </div>
+
+        <!-- SLIDE 2 -->
+        <div class="slide next-entry">
+            <span class="tagline">Nossa História</span>
+            <h1>Trajetória do EP</h1>
+            <div class="content-grid">
+                <div class="stage-card">
+                    <div class="icon-box"><i class="fa-solid fa-calendar-check"></i></div>
+                    <h3>Criação e Contexto</h3>
+                    <p>Criado em 2023, nasceu da visão estratégica da UPE de transformar a gestão administrativa e acadêmica em um cenário de desafios burocráticos.</p>
+                </div>
+                <div class="stage-card">
+                    <div class="icon-box"><i class="fa-solid fa-bullseye"></i></div>
+                    <h3>Resposta Institucional</h3>
+                    <p>Focado em eficiência, transparência e implementação de boas práticas para elevar a qualidade dos serviços prestados.</p>
+                </div>
+            </div>
+        </div>
+
+        <!-- SLIDE 3 -->
+        <div class="slide next-entry">
+            <span class="tagline">Impacto Institucional</span>
+            <h1>Missão e Pilares</h1>
+            <div class="content-grid">
+                <div class="stage-card">
+                    <div class="icon-box"><i class="fa-solid fa-map-location-dot"></i></div>
+                    <h3>Mapeamento</h3>
+                    <p>Identificação e documentação detalhada dos processos internos da universidade.</p>
+                </div>
+                <div class="stage-card">
+                    <div class="icon-box"><i class="fa-solid fa-magnifying-glass-chart"></i></div>
+                    <h3>Análise</h3>
+                    <p>Avaliação criteriosa de eficiência e identificação de gargalos operacionais.</p>
+                </div>
+                <div class="stage-card">
+                    <div class="icon-box"><i class="fa-solid fa-rocket"></i></div>
+                    <h3>Otimização</h3>
+                    <p>Implementação de melhorias para a excelência e melhoria contínua da UPE.</p>
+                </div>
+            </div>
+        </div>
+
+        <!-- SLIDE 4 -->
+        <div class="slide next-entry">
+            <span class="tagline">Eixo I</span>
+            <h1>Setor de Mapeamento<br>de Processos</h1>
+            <p class="description">Núcleo responsável pela documentação sistemática e padronização dos fluxos de trabalho institucionais.</p>
+        </div>
+
+        <!-- SLIDE 5 -->
+        <div class="slide next-entry">
+            <span class="tagline">Conquistas</span>
+            <div class="content-grid">
+                <div class="stage-card">
+                    <div class="media-slot" style="height: auto; min-height: 150px;">
+                        <img src="img/dashboard-dchu.png" alt="Padronização" style="width: 100%; height: auto; display: block; border-radius: 4px;">
+                        <div style="margin-top: 5px;">[Padronização]</div>
+                    </div>
+                    <h3>Documentação</h3>
+                    <p>Criação de termos técnicos e documentações para replicação em outros campi.</p>
+                </div>
+                <div class="stage-card">
+                    <div class="media-slot" style="height: auto; min-height: 150px;">
+                        <img src="img/dashboard-dchu.png" alt="DTIC & PROADMI" style="width: 100%; height: auto; display: block; border-radius: 4px;">
+                        <div style="margin-top: 5px;">[90% Core]</div>
+                    </div>
+                    <h3>DTIC & PROADMI</h3>
+                    <p>Mapeamento praticamente completo das estruturas centrais e processos críticos.</p>
+                </div>
+                <div class="stage-card">
+                    <div class="media-slot" style="height: auto; min-height: 150px;">
+                        <img src="img/dashboard-dchu.png" alt="DCHU Start" style="width: 100%; height: auto; display: block; border-radius: 4px;">
+                        <div style="margin-top: 5px;">[DCHU Start]</div>
+                    </div>
+                    <h3>Expansão Hospitalar</h3>
+                    <p>Início do mapeamento do Complexo Hospitalar, ampliando o alcance institucional.</p>
+                </div>
+            </div>
+        </div>
+
+        <!-- SLIDE 5.5 -->
+        <div class="slide next-entry">
+            <span class="tagline">Próximos Passos</span>
+            <h1>Mapeamento Integral</h1>
+            <div class="content-grid">
+                <div class="stage-card">
+                    <h2 style="color: var(--accent-blue);">Reitoria</h2>
+                    <p>Governança central e coordenação</p>
+                </div>
+                <div class="stage-card">
+                    <h2 style="color: var(--accent-blue);">Unidades de Educação</h2>
+                    <p>Ensino, pesquisa e capacitação</p>
+                </div>
+                <div class="stage-card">
+                    <h2 style="color: var(--accent-blue);">Unidades de Educação e Saúde</h2>
+                    <p>Integração assistencial e serviços</p>
+                </div>
+            </div>
+        </div>
+
+        <!-- SLIDE 6 -->
+        <div class="slide next-entry">
+            <span class="tagline">Eixo II</span>
+            <h1>Equipe de<br>Automação</h1>
+            <p class="description">Desenvolvimento de soluções tecnológicas que automatizam processos e reduzem o tempo operacional.</p>
+        </div>
+
+        <!-- SLIDE 7 -->
+        <div class="slide next-entry">
+            <div class="content-grid">
+                <div class="stage-card">
+                    <div class="media-slot" style="height: auto; margin-bottom: 15px;">
+                        <img src="img/dashboard-dchu.png" alt="Monitoramento" style="width: 100%; height: auto; object-fit: contain; border-radius: 8px;">
+                    </div>
+                    <h3>Ferramenta de Monitoramento Interno</h3>
+                    <p>Sistema desenvolvido para acompanhamento em tempo real das atividades do EP, sendo replicado para o DCHU como modelo de gestão.</p>
+                </div>
+                <div class="stage-card">
+                    <div class="media-slot" style="height: auto; margin-bottom: 15px;">
+                        <img src="img/dashboard-dchu.png" alt="Dashboard DCHU" style="width: 100%; height: auto; object-fit: contain; border-radius: 8px;">
+                    </div>
+                    <h3>Dashboard DCHU</h3>
+                    <p>Sistemas de acompanhamento em tempo real e Dashboards analíticos para gestão estratégica.</p>
+                </div>
+            </div>
+        </div>
+
+        <!-- SLIDE 7.5 -->
+        <div class="slide next-entry">
+            <div class="content-grid">
+                <div class="stage-card">
+                    <div class="media-slot" style="height: auto; margin-bottom: 15px;">
+                        <img src="img/dashboard-dchu.png" alt="E-mail Institucional" style="width: 100%; height: auto; object-fit: contain; border-radius: 8px;">
+                    </div>
+                    <h3>E-mail Institucional</h3>
+                    <p>Automação da criação de contas, eliminando erros manuais e reduzindo tempo de espera.</p>
+                </div>
+                <div class="stage-card">
+                    <div class="media-slot" style="height: auto; margin-bottom: 15px;">
+                        <img src="img/dashboard-dchu.png" alt="Certificados" style="width: 100%; height: auto; object-fit: contain; border-radius: 8px;">
+                    </div>
+                    <h3>Envio Automático de Certificados</h3>
+                    <p>Envio automático que agiliza a distribuição e otimiza processos acadêmicos.</p>
+                </div>
+            </div>
+        </div>
+
+        <!-- SLIDE 8 -->
+        <div class="slide next-entry">
+            <span class="tagline">Próximos Passos</span>
+            <h1>Roadmap de Inovação</h1>
+            <div class="content-grid">
+                <div class="stage-card">
+                    <h2 style="color: var(--accent-blue);">Automação de Modelagens e Manuais</h2>
+                    <p>Geração automatizada de documentação técnica, modelagens e manuais institucionais.</p>
+                </div>
+                <div class="stage-card">
+                    <h2 style="color: var(--accent-blue);">Sistema de Gerenciamento do SEI</h2>
+                    <p>Plataforma integrada para gestão eficiente do Sistema Eletrônico de Informações da UPE.</p>
+                </div>
+            </div>
+        </div>
+
+        <!-- SLIDE 9 -->
+        <div class="slide next-entry">
+            <span class="tagline">Transformação em Andamento</span>
+            <h1>Excelência e Inovação</h1>
+            <p class="description">O Escritório de Processos consolidando a UPE como referência em gestão universitária eficiente.</p>
+        </div>
+    </div>
+
+    <div class="navigation-ui">
+        <button class="nav-btn" id="prevBtn"><i class="fa-solid fa-chevron-left"></i></button>
+        <div class="dot-indicator" id="dots"></div>
+        <button class="nav-btn" id="nextBtn"><i class="fa-solid fa-chevron-right"></i></button>
+    </div>
+
+    <script>
+        const canvas = document.getElementById('particle-canvas');
+        const ctx = canvas.getContext('2d');
+        let particles = [];
+        let speedMultiplier = 1;
+
+        class Particle {
+            constructor() { this.init(); }
+            init() {
+                this.x = Math.random() * canvas.width;
+                this.y = Math.random() * canvas.height;
+                this.size = Math.random() * 2 + 0.5;
+                this.speedX = (Math.random() - 0.5) * 0.5;
+                this.speedY = (Math.random() - 0.5) * 0.5;
+                this.opacity = Math.random() * 0.5 + 0.1;
+            }
+            update() {
+                this.x += this.speedX * speedMultiplier;
+                this.y += this.speedY * speedMultiplier;
+                if (this.x > canvas.width) this.x = 0;
+                if (this.x < 0) this.x = canvas.width;
+                if (this.y > canvas.height) this.y = 0;
+                if (this.y < 0) this.y = canvas.height;
+            }
+            draw() {
+                ctx.fillStyle = `rgba(255, 255, 255, ${this.opacity})`;
+                ctx.beginPath();
+                ctx.arc(this.x, this.y, this.size, 0, Math.PI * 2);
+                ctx.fill();
+            }
+        }
+
+        function createParticles() {
+            canvas.width = window.innerWidth;
+            canvas.height = window.innerHeight;
+            particles = [];
+            for (let i = 0; i < 150; i++) particles.push(new Particle());
+        }
+
+        function animate() {
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+            particles.forEach(p => { p.update(); p.draw(); });
+            requestAnimationFrame(animate);
+        }
+
+        let currentSlide = 0;
+        let isTransitioning = false;
+        const slides = document.querySelectorAll('.slide');
+        const dotsContainer = document.getElementById('dots');
+
+        slides.forEach((_, i) => {
+            const dot = document.createElement('div');
+            dot.className = `dot ${i === 0 ? 'active' : ''}`;
+            dot.onclick = () => { if(i !== currentSlide) changeSlide(i > currentSlide ? 1 : -1, i); };
+            dotsContainer.appendChild(dot);
+        });
+
+        function changeSlide(dir, targetIndex = null) {
+            if (isTransitioning) return;
+            isTransitioning = true;
+
+            const oldSlideIndex = currentSlide;
+            if (targetIndex !== null) {
+                currentSlide = targetIndex;
+            } else {
+                currentSlide = (currentSlide + dir + slides.length) % slides.length;
+            }
+
+            const oldSlide = slides[oldSlideIndex];
+            const nextSlide = slides[currentSlide];
+
+            // Efeito de RUSH nas partículas
+            speedMultiplier = 20;
+            setTimeout(() => speedMultiplier = 1, 800);
+
+            // Preparar saída do slide antigo
+            oldSlide.classList.remove('active', 'next-entry', 'prev-entry', 'exit-prev', 'exit-next');
+            oldSlide.classList.add(dir > 0 ? 'exit-prev' : 'exit-next');
+
+            // Preparar entrada do novo slide
+            nextSlide.classList.remove('active', 'next-entry', 'prev-entry', 'exit-prev', 'exit-next');
+            nextSlide.classList.add(dir > 0 ? 'next-entry' : 'prev-entry');
+
+            // Trigger reflow
+            nextSlide.offsetWidth;
+
+            // Ativar novo slide
+            nextSlide.classList.add('active');
+
+            // Atualizar dots
+            document.querySelectorAll('.dot').forEach((d, i) => {
+                d.classList.toggle('active', i === currentSlide);
+            });
+
+            setTimeout(() => {
+                isTransitioning = false;
+            }, 1000);
+        }
+
+        document.getElementById('nextBtn').onclick = () => changeSlide(1);
+        document.getElementById('prevBtn').onclick = () => changeSlide(-1);
+        
+        window.addEventListener('keydown', (e) => {
+            if (e.key === 'ArrowRight' || e.key === ' ') changeSlide(1);
+            if (e.key === 'ArrowLeft') changeSlide(-1);
+        });
+
+        window.addEventListener('resize', createParticles);
+        createParticles();
+        animate();
+    </script>
+</body>
+</html>
